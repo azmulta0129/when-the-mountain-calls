@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — an ASCII Roguelike</title>
+<style>
+  :root{
+    --bg:#0c1016; --panel:#141b25; --panel2:#10161f; --line:#2a3648;
+    --ink:#dbe4f0; --dim:#8fa1b8; --amber:#f2b544; --cyan:#6fd3e7;
+    --green:#8fd16a; --red:#ef6a5a; --violet:#b79ced; --snow:#e8eef7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1b2739 0%,var(--bg) 60%);
+       color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;}
+  header{max-width:1520px;margin:0 auto;padding:18px 20px 6px;display:flex;flex-wrap:wrap;
+         gap:14px;align-items:flex-end;justify-content:space-between}
+  h1{margin:0;font-size:28px;letter-spacing:.5px;color:var(--amber);font-weight:700}
+  h1 .sub{display:block;font-size:13px;color:var(--dim);font-weight:400;margin-top:4px;letter-spacing:0}
+  .seedbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+  .seedbox b{color:var(--cyan);font-size:15px}
+  input[type=text]{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    padding:7px 9px;border-radius:6px;font:inherit;width:150px;text-transform:uppercase}
+  button{background:#1d2939;border:1px solid var(--line);color:var(--ink);padding:7px 12px;
+    border-radius:6px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--amber);color:var(--amber)}
+  main{max-width:1520px;margin:0 auto;padding:12px 20px 24px;display:grid;
+       grid-template-columns:minmax(0,1fr) 372px;gap:16px;align-items:start}
+  @media (max-width:1100px){main{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+  .panel h2{margin:0 0 10px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--amber)}
+  #banner{display:none;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:15px;line-height:1.45}
+  #banner.show{display:block}
+  #banner.quest{background:#2a2110;border:1px solid var(--amber);color:#ffe1a3}
+  #banner.win{background:#14280f;border:1px solid var(--green);color:#d6f2c2}
+  #banner.death{background:#2c1210;border:1px solid var(--red);color:#ffc9c1}
+  #banner.info{background:#10222c;border:1px solid var(--cyan);color:#cdeef7}
+  #mapwrap{overflow-x:auto;background:#0a0e14;border:1px solid var(--line);border-radius:8px;padding:10px 6px}
+  #map{margin:0;font-size:15px;line-height:1.12;letter-spacing:1px;white-space:pre;text-align:center}
+  .t-floor{color:#5d6f86}.t-grass{color:#5f7a52}.t-wall{color:#9db4d0}.t-pine{color:#4e8a5a}
+  .t-ice{color:#a8dcf0}.t-chasm{color:#3f7fbf}.t-steep{color:#d7f2ff}.t-curse{color:var(--violet)}
+  .t-high{color:#c9a86a}.t-bridge{color:#b08954}.t-fire{color:#ff9a3d}.t-exit{color:var(--green)}
+  .e-player{color:#ffd94d;font-weight:700}.e-monster{color:var(--red);font-weight:700}
+  .e-beast{color:#ff4d6d;font-weight:700}.e-hermit{color:var(--cyan);font-weight:700}
+  .e-item{color:var(--amber);font-weight:700}.e-objective{color:#ffe95e;font-weight:700}
+  .dim{opacity:.28}
+  .pad{display:flex;gap:16px;align-items:center;margin-top:12px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+  .pad .grid{display:grid;grid-template-columns:repeat(3,40px);gap:4px}
+  .pad .grid button{padding:6px 0}
+  .pad .acts{display:flex;gap:6px;flex-wrap:wrap}
+  #log{margin:0;padding:0;list-style:none;font-size:13.5px;line-height:1.55;min-height:150px}
+  #log li{color:var(--dim)} #log li:last-child{color:var(--ink)}
+  #log li.good{color:var(--green)} #log li.bad{color:var(--red)}
+  #log li.warn{color:var(--amber)} #log li.quest{color:#ffe1a3}
+  .kv{font-size:14px;line-height:1.65}
+  .kv b{color:var(--cyan)}
+  .hpbar{color:var(--green);letter-spacing:1px}
+  .hpbar.low{color:var(--red)}
+  .slots{margin:8px 0 2px;padding:0;list-style:none;font-size:14px;line-height:1.7}
+  .slots li{border:1px dashed var(--line);border-radius:6px;padding:3px 9px;margin-bottom:5px;color:var(--dim)}
+  .slots li.full{border-style:solid;color:var(--ink)}
+  .slots .glyph{color:var(--amber);font-weight:700}
+  .hint{background:#10222c;border:1px solid #23485c;border-radius:8px;padding:9px 12px;
+        font-size:13.5px;line-height:1.55;margin-top:10px}
+  .hint b{color:var(--cyan)}
+  .regions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:11.5px;line-height:1.35}
+  .regions div{border:1px solid var(--line);border-radius:6px;padding:6px 7px;color:var(--dim);min-height:44px}
+  .regions div.here{border-color:var(--amber);color:var(--ink);background:#241c0e}
+  .regions div.seen{color:#b9c8dc}
+  .regions .num{color:var(--amber);font-weight:700}
+  .legend{font-size:13px;line-height:1.75;color:var(--dim)}
+  .legend b{color:var(--ink);font-weight:700}
+  .legend .g{display:inline-block;width:1.4em;text-align:center;font-weight:700}
+  kbd{background:#1d2939;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;
+      padding:0 5px;font:inherit;font-size:12px;color:var(--ink)}
+  footer{max-width:1520px;margin:0 auto;padding:0 20px 26px;color:var(--dim);font-size:12.5px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>WHEN THE MOUNTAIN CALLS
+    <span class="sub">An original ASCII roguelike — one adventurer <b>@</b>, a seeded pass of nine regions,
+    one quest, and whatever gear you can carry. Death ends the run.</span></h1>
+  <div class="seedbox">
+    <span>Seed <b id="seedLabel">—</b></span>
+    <input type="text" id="seedInput" maxlength="24" placeholder="TYPE A SEED" aria-label="Seed">
+    <button id="seedGo" type="button">Play seed</button>
+    <button id="seedNew" type="button">New seed (N)</button>
+    <button id="seedRestart" type="button">Restart (R)</button>
+  </div>
+</header>
+
+<main>
+  <div>
+    <section class="panel" aria-label="Map">
+      <div id="banner" role="status"></div>
+      <div id="mapwrap"><pre id="map" aria-label="ASCII map of the mountain pass"></pre></div>
+      <div class="pad">
+        <div class="grid" aria-label="Direction pad">
+          <button type="button" data-key="q">↖</button><button type="button" data-key="w">↑</button><button type="button" data-key="e">↗</button>
+          <button type="button" data-key="a">←</button><button type="button" data-key=".">·</button><button type="button" data-key="d">→</button>
+          <button type="button" data-key="z">↙</button><button type="button" data-key="s">↓</button><button type="button" data-key="c">↘</button>
+        </div>
+        <div class="acts">
+          <button type="button" data-key="g">Pick up (G)</button>
+          <button type="button" data-key="x">Drop… (X)</button>
+          <button type="button" data-key="1">Slot 1</button>
+          <button type="button" data-key="2">Slot 2</button>
+          <button type="button" data-key="3">Slot 3</button>
+        </div>
+        <span>Keyboard: <kbd>WASD</kbd>/<kbd>←↑↓→</kbd> move · <kbd>Shift</kbd>+move run (stops at danger) · <kbd>QEZC</kbd> diagonals ·
+        <kbd>.</kbd>/<kbd>Space</kbd> wait · bump to fight or talk</span>
+      </div>
+    </section>
+    <section class="panel" aria-label="Message log">
+      <h2>Trail log</h2>
+      <ul id="log"></ul>
+    </section>
+  </div>
+
+  <aside>
+    <section class="panel" aria-label="Quest">
+      <h2>The quest</h2>
+      <div class="kv" id="questBox"></div>
+    </section>
+    <section class="panel" aria-label="Adventurer">
+      <h2>Adventurer</h2>
+      <div class="kv" id="statusBox"></div>
+      <ul class="slots" id="slots"></ul>
+      <div class="hint" id="tactical"></div>
+    </section>
+    <section class="panel" aria-label="Regions">
+      <h2>The pass — nine regions</h2>
+      <div class="regions" id="regions"></div>
+      <div class="kv" style="margin-top:8px;font-size:12.5px;color:var(--dim)">
+        The pass winds 1 → 9. Shortcuts cut across it, but each is gated:
+        chasms <b>~</b> want a rope, steep ice <b>%</b> an ice axe, curse gates <b>+</b> a ward amulet,
+        and the Lantern Dark wants a lantern. You can carry only <b>3</b> things — choose.</div>
+    </section>
+    <section class="panel" aria-label="Help and legend">
+      <h2>Help &amp; legend</h2>
+      <div class="legend" id="legend"></div>
+    </section>
+  </aside>
+</main>
+<footer>Original work, written for this bounty. No libraries, no external assets — this single file runs offline.
+Every seed sets one quest, one true clue, and a pass that changes on the way back down.</footer>
+
+<script id="game-logic">
+'use strict';
+/* =====================================================================
+   WHEN THE MOUNTAIN CALLS — an original ASCII roguelike.
+   Pure game logic first (no DOM), so it can be tested headlessly.
+   The browser UI at the bottom only renders state and forwards keys.
+   ===================================================================== */
+const W = 72, H = 30;
+
+/* Nine connected regions. Index = order along the winding pass (1..9).
+   col/row = where the region sits on the 3x3 map, so the pass snakes:
+     7 Howling Summit | 8 Beastwood Shrine | 9 Far Gate
+     6 Cursed Cairns  | 5 Lantern Dark     | 4 Icefall Steps
+     1 Trailhead Pines| 2 Goat Hollow      | 3 Chasm Bridge        */
+const REGIONS = [
+  { name:'Trailhead Pines',  short:'Trailhead', col:0, row:2, floor:',' },
+  { name:'Goat Hollow',      short:'Goat Hollow', col:1, row:2, floor:'.' },
+  { name:'Chasm Bridge',     short:'Chasm Bridge', col:2, row:2, floor:'.' },
+  { name:'Icefall Steps',    short:'Icefall',   col:2, row:1, floor:'.' },
+  { name:'Lantern Dark',     short:'Lantern Dark', col:1, row:1, floor:'.' },
+  { name:'Cursed Cairns',    short:'Cursed Cairns', col:0, row:1, floor:',' },
+  { name:'Howling Summit',   short:'Summit',    col:0, row:0, floor:'.' },
+  { name:'Beastwood Shrine', short:'Beastwood', col:1, row:0, floor:',' },
+  { name:'Far Gate',         short:'Far Gate',  col:2, row:0, floor:'.' },
+];
+const REGION_GRID = [[6,7,8],[5,4,3],[0,1,2]]; // [row][col] -> region index
+const COL_X = [[0,22],[24,46],[48,71]];        // interior x-range per column (23,47 are border walls)
+const ROW_Y = [[0,8],[10,18],[20,29]];         // interior y-range per row    (9,19 are border walls)
+
+const ITEM_DEFS = {
+  rope:    { glyph:'R', name:'rope',        desc:'Cross chasms ~ safely.' },
+  axe:     { glyph:'/', name:'ice axe',     desc:'Climb steep ice %, grip on ice :, +2 damage (+3 vs troll/beast).' },
+  lantern: { glyph:'L', name:'lantern',     desc:'See far in the Lantern Dark and fog; wraiths flee its light.' },
+  ward:    { glyph:'a', name:'ward amulet', desc:'Pass curse gates +, shrug off curse floors and wraiths.' },
+  potion:  { glyph:'!', name:'potion',      desc:'Drink (slot key) to heal 10. Drinking takes a turn.' },
+  relic:   { glyph:'*', name:'the relic',   desc:'Carry it back to the trailhead <. It takes a slot.' },
+};
+const MONSTER_DEFS = {
+  wolf:   { glyph:'w', name:'wolf',   hp:5,  dmg:2 },
+  ram:    { glyph:'r', name:'ram',    hp:7,  dmg:3, charge:5 },
+  wraith: { glyph:'W', name:'wraith', hp:6,  dmg:3 },
+  troll:  { glyph:'T', name:'troll',  hp:12, dmg:5 },
+  beast:  { glyph:'B', name:'the Beast', hp:16, dmg:5, charge:6 },
+};
+const QUESTS = {
+  relic: { verb:'Recover the relic', glyph:'*',
+           text:'Recover the relic (*) and carry it back to the trailhead <.' },
+  curse: { verb:'Break the curse', glyph:'&',
+           text:'Reach the cursed shrine (&) and break the curse, then return to the trailhead <.' },
+  beast: { verb:'Drive out the Beast', glyph:'B',
+           text:'Drive out the Beast (B), then return to the trailhead <.' },
+};
+const MAX_INV = 3, PLAYER_HP = 24;
+
+function hashSeed(str){
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const key = (x,y) => x + ',' + y;
+const inBounds = (x,y) => x >= 0 && x < W && y >= 0 && y < H;
+const cheb = (ax,ay,bx,by) => Math.max(Math.abs(ax-bx), Math.abs(ay-by));
+function regionIndexAt(x,y){
+  const col = x < 24 ? 0 : (x < 48 ? 1 : 2);
+  const row = y < 10 ? 0 : (y < 20 ? 1 : 2);
+  return REGION_GRID[row][col];
+}
+const DIRS8 = [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+
+/* ---------------- world generation (seeded, guaranteed solvable) ---------------- */
+function createGame(seedInput){
+  const seed = String(seedInput == null || seedInput === '' ? 'CALLING' : seedInput)
+                 .toUpperCase().replace(/\s+/g,'-').slice(0,24);
+  const rng = mulberry32(hashSeed(seed));
+  const ri = (lo,hi) => lo + Math.floor(rng() * (hi - lo + 1)); // inclusive
+  const pick = arr => arr[Math.floor(rng() * arr.length)];
+
+  const grid = [];
+  for (let y = 0; y < H; y++){
+    const row = [];
+    for (let x = 0; x < W; x++) row.push(REGIONS[regionIndexAt(x,y)].floor);
+    grid.push(row);
+  }
+  for (let y = 0; y < H; y++){ grid[y][23] = '#'; grid[y][47] = '#'; }
+  for (let x = 0; x < W; x++){ grid[9][x] = '#'; grid[19][x] = '#'; }
+
+  const state = {
+    seed, rng, grid, turn:0, over:false, won:false,
+    player:{ x:3, y:26, hp:PLAYER_HP, maxHp:PLAYER_HP, inv:[] },
+    hermit:{ x:6, y:25 }, exit:{ x:1, y:25 },
+    monsters:[], items:[], passes:[], gates:{}, fires:{},
+    quest:null, clueKnown:false, clueText:'',
+    visited:[0], pending:null, pendingItemId:null,
+    backtrack:false, fog:false, avalanche:false, migrated:0,
+    banner:null, log:[], flags:{}, nextId:1,
+  };
+  const tile = (x,y) => grid[y][x];
+  const setTile = (x,y,ch) => { grid[y][x] = ch; };
+
+  /* Passes between regions. The snake 1-2-...-9 is always open (the long,
+     dangerous way). Four shortcuts cut across, each gated by one piece of gear. */
+  const passDefs = [
+    [0,1,null],[1,2,null],[2,3,null],[3,4,null],[4,5,null],[5,6,null],[6,7,null],[7,8,null],
+    [5,0,'curse'],   // Cursed Cairns -> Trailhead : ward amulet
+    [4,1,'chasm'],   // Lantern Dark  -> Goat Hollow: rope
+    [7,4,'steep'],   // Beastwood     -> Lantern Dark: ice axe
+    [8,3,'chasm'],   // Far Gate      -> Icefall    : rope
+  ];
+  for (const [a,b,gate] of passDefs){
+    const A = REGIONS[a], B = REGIONS[b];
+    let x, y;
+    if (A.row === B.row){ x = Math.min(A.col,B.col) === 0 ? 23 : 47; y = ri(ROW_Y[A.row][0]+1, ROW_Y[A.row][1]-1); }
+    else { y = Math.min(A.row,B.row) === 0 ? 9 : 19; x = ri(COL_X[A.col][0]+1, COL_X[A.col][1]-1); }
+    setTile(x, y, gate === 'chasm' ? '~' : gate === 'steep' ? '%' : gate === 'curse' ? '+' : '.');
+    state.passes.push({ a, b, x, y, gate });
+    if (gate) state.gates[key(x,y)] = gate;
+  }
+
+  /* Terrain character per region: the danger gear answers. */
+  const randInRegion = idx => {
+    const r = REGIONS[idx];
+    return [ri(COL_X[r.col][0], COL_X[r.col][1]), ri(ROW_Y[r.row][0], ROW_Y[r.row][1])];
+  };
+  const nearPassTile = (x,y) => state.passes.some(p => cheb(x,y,p.x,p.y) <= 1);
+  const scatter = (idx, ch, n, on) => {
+    let placed = 0, guard = 0;
+    while (placed < n && guard++ < 300){
+      const [x,y] = randInRegion(idx);
+      if (!on.includes(tile(x,y))) continue;
+      if (cheb(x,y,state.player.x,state.player.y) <= 3) continue;
+      if (nearPassTile(x,y)) continue; // never seal a pass with hazard terrain
+      setTile(x,y,ch); placed++;
+    }
+  };
+  // Chasm Bridge: a chasm splits the region; one narrow bridge, or a rope anywhere.
+  const bridgeY = ri(21,28);
+  for (let y = ROW_Y[2][0]; y <= ROW_Y[2][1]; y++) setTile(60, y, y === bridgeY ? '-' : '~');
+  const northPass = state.passes.find(p => p.a === 2 && p.b === 3);
+  if (northPass.x === 60) setTile(60, ROW_Y[2][0], '-'); // pass must land on solid ground
+  scatter(3, ':', 20, ['.']);          // Icefall: slippery ice
+  scatter(3, '%', 5,  ['.',':']);      // Icefall: steep ice (axe)
+  scatter(5, '+', 11, [',']);          // Cursed Cairns: curse floors (ward)
+  scatter(1, '^', 6,  ['.']);          // Goat Hollow: high ground
+  scatter(6, '^', 9,  ['.']);          // Summit: high ground
+  scatter(7, '^', 4,  [',']);          // Beastwood: high ground
+  scatter(2, ':', 6,  ['.']);
+  scatter(8, ':', 5,  ['.']);
+
+  /* Rocks and pines, retried until the whole pass is reachable with NO gear
+     at all (gated shortcuts excluded). Gear makes it safer, never mandatory,
+     so no seed and no inventory choice can soft-lock the run. */
+  const base = grid.map(r => r.slice());
+  const passTiles = new Set(state.passes.map(p => key(p.x,p.y)));
+  for (let attempt = 0; attempt < 80; attempt++){
+    for (let y = 0; y < H; y++) grid[y] = base[y].slice();
+    state.grid = grid;
+    for (let i = 0; i < 95; i++){
+      const x = ri(0,W-1), y = ri(0,H-1), ch = tile(x,y);
+      if (ch !== '.' && ch !== ',') continue;
+      if (passTiles.has(key(x,y))) continue;
+      if (cheb(x,y,state.player.x,state.player.y) <= 3) continue;
+      let nearPass = false;
+      for (const [dx,dy] of DIRS8) if (passTiles.has(key(x+dx,y+dy))) nearPass = true;
+      if (nearPass) continue;
+      setTile(x, y, regionIndexAt(x,y) <= 1 || regionIndexAt(x,y) === 5 || regionIndexAt(x,y) === 7
+                     ? (rng() < 0.6 ? 't' : '#') : '#');
+    }
+    const reach = reachableSet(state, []);
+    const okRegions = REGIONS.every((r,idx) => {
+      for (let y = ROW_Y[r.row][0]; y <= ROW_Y[r.row][1]; y++)
+        for (let x = COL_X[r.col][0]; x <= COL_X[r.col][1]; x++)
+          if (reach.has(key(x,y))) return true;
+      return false;
+    });
+    const okPasses = state.passes.filter(p => !p.gate).every(p => reach.has(key(p.x,p.y)));
+    if (okRegions && okPasses) break;
+    if (attempt === 79) for (let y = 0; y < H; y++) grid[y] = base[y].slice();
+  }
+
+  /* Placement on reachable, unoccupied floor only. */
+  const reach = reachableSet(state, []);
+  const occupied = (x,y) =>
+    (state.player.x === x && state.player.y === y) ||
+    (state.hermit.x === x && state.hermit.y === y) ||
+    (state.exit.x === x && state.exit.y === y) ||
+    state.items.some(i => i.x === x && i.y === y) ||
+    state.monsters.some(m => m.x === x && m.y === y) ||
+    (state.quest && state.quest.x === x && state.quest.y === y);
+  function placeInRegion(idx, opts){
+    opts = opts || {};
+    for (let tries = 0; tries < 600; tries++){
+      const [x,y] = randInRegion(idx);
+      const ch = tile(x,y);
+      if (!reach.has(key(x,y)) || occupied(x,y)) continue;
+      if (opts.floorOnly !== false && ch !== '.' && ch !== ',' && ch !== '^') continue;
+      if (opts.minStartDist && cheb(x,y,state.player.x,state.player.y) < opts.minStartDist) continue;
+      return { x, y };
+    }
+    const r = REGIONS[idx]; // deterministic fallback: first reachable floor tile
+    for (let y = ROW_Y[r.row][0]; y <= ROW_Y[r.row][1]; y++)
+      for (let x = COL_X[r.col][0]; x <= COL_X[r.col][1]; x++){
+        const ch = tile(x,y);
+        if (reach.has(key(x,y)) && !occupied(x,y) && (ch === '.' || ch === ',' || ch === '^'))
+          return { x, y };
+      }
+    return null;
+  }
+  setTile(state.exit.x, state.exit.y, '<');
+  // Campfires: waiting on one heals, but monsters still take their turn.
+  for (const idx of [0,4,8]){
+    const p = placeInRegion(idx, { minStartDist: idx === 0 ? 4 : 0 });
+    if (p){ setTile(p.x, p.y, 'f'); state.fires[key(p.x,p.y)] = 4; }
+  }
+  // Gear: each answer to a danger is findable before you strictly need it,
+  // but with 3 slots you cannot carry every answer plus potions.
+  const gearPlan = [
+    ['rope',1], ['lantern', pick([1,2])], ['axe', pick([2,3])], ['ward', pick([4,5])],
+    ['potion',0], ['potion',3], ['potion',6],
+  ];
+  for (const [type, idx] of gearPlan){
+    const p = placeInRegion(idx, { minStartDist:4 });
+    if (p) state.items.push({ id:state.nextId++, type, x:p.x, y:p.y });
+  }
+
+  /* One quest per seed, in the far regions. */
+  const questType = pick(['relic','curse','beast']);
+  const objectiveRegion = rng() < 0.3 ? 7 : 8;
+  const op = placeInRegion(objectiveRegion, {}) || { x:66, y:4 };
+  state.quest = { type:questType, region:objectiveRegion, x:op.x, y:op.y, done:false, carried:false };
+
+  /* Monsters scale along the pass; each type asks a different question. */
+  const monsterPlan = [
+    ['wolf'], ['wolf','ram'], ['wolf','ram'], ['troll'],
+    ['wraith'], ['wraith','ram'], ['ram'], ['troll'], ['wraith'],
+  ];
+  function addMonster(type, idx, at){
+    const p = at || placeInRegion(idx, { minStartDist:6 });
+    if (!p) return null;
+    const d = MONSTER_DEFS[type];
+    const m = { id:state.nextId++, type, x:p.x, y:p.y, hp:d.hp, maxHp:d.hp,
+                windup:null, stun:0, migrated:false };
+    state.monsters.push(m); return m;
+  }
+  monsterPlan.forEach((types, idx) => types.forEach(t => addMonster(t, idx)));
+  if (questType === 'beast') addMonster('beast', objectiveRegion, { x:op.x, y:op.y });
+  else addMonster(questType === 'curse' ? 'wraith' : 'troll', objectiveRegion, {});
+
+  /* The true clue: hermit H near the start names the quest, the region,
+     the direction, and where the most useful gear truly lies. */
+  const hintGear = questType === 'relic' ? 'rope' : questType === 'curse' ? 'ward' : 'axe';
+  const hintItem = state.items.find(i => i.type === hintGear);
+  const hintRegion = hintItem ? REGIONS[regionIndexAt(hintItem.x,hintItem.y)].name : 'the pass';
+  const oReg = REGIONS[objectiveRegion];
+  const dirWord = (oReg.row < 2 ? 'north' : '') + (oReg.col > 0 ? 'east' : oReg.col < 0 ? 'west' : '');
+  state.clueText =
+    QUESTS[questType].verb + ' in ' + oReg.name + ', far to the ' + (dirWord || 'north') +
+    ' (region ' + (objectiveRegion+1) + ' of 9). ' +
+    (/^[aeiou]/i.test(ITEM_DEFS[hintGear].name) ? 'An ' : 'A ') + ITEM_DEFS[hintGear].name +
+    ' lies in ' + hintRegion + ' — ' + ITEM_DEFS[hintGear].desc +
+    ' And mind this: the pass will not be the same on your way back down. Keep a slot, or a potion, for the return.';
+  state.addMonster = addMonster; // used by migration; stripped from snapshots
+
+  addLog(state, 'The mountain calls. Seed ' + seed + ' — ' + QUESTS[questType].verb.toLowerCase() +
+                ', then come back alive to <. Speak to the hermit H: his clue is true.', 'quest');
+  addLog(state, 'You carry nothing. Three slots, nine regions, one turn at a time. WASD/arrows to move, . to wait.', '');
+  return state;
+}
+
+/* ---------------- queries ---------------- */
+const tileAt = (s,x,y) => s.grid[y][x];
+const hasItem = (s,type) => s.player.inv.includes(type);
+const monsterAt = (s,x,y) => s.monsters.find(m => m.hp > 0 && m.x === x && m.y === y) || null;
+const itemsAt = (s,x,y) => s.items.filter(i => i.x === x && i.y === y);
+
+function canEnter(s, x, y, gear, forMonster){
+  if (!inBounds(x,y)) return { ok:false, reason:'edge' };
+  const ch = tileAt(s,x,y);
+  if (ch === '#' || ch === 't') return { ok:false, reason:'wall' };
+  const gate = s.gates[key(x,y)];
+  const g = gear || s.player.inv;
+  const wraith = forMonster === 'wraith';
+  if (ch === '~' && !wraith && !g.includes('rope')) return { ok:false, reason:'chasm' };
+  if (ch === '%' && !wraith && !g.includes('axe')) return { ok:false, reason:'steep' };
+  if (gate === 'curse' && !wraith && !g.includes('ward')) return { ok:false, reason:'curse-gate' };
+  if (forMonster && ch === '~' && !wraith) return { ok:false, reason:'chasm' };
+  if (forMonster && ch === '%' && !wraith) return { ok:false, reason:'steep' };
+  return { ok:true };
+}
+/* BFS path (8-way, no corner-cutting). Monsters ignored; hermit is solid. */
+function findPath(s, sx, sy, tx, ty, gear){
+  if (sx === tx && sy === ty) return [];
+  const prev = new Map([[key(sx,sy), null]]);
+  const queue = [[sx,sy]];
+  while (queue.length){
+    const [x,y] = queue.shift();
+    for (const [dx,dy] of DIRS8){
+      const nx = x+dx, ny = y+dy, k = key(nx,ny);
+      if (prev.has(k) || !inBounds(nx,ny)) continue;
+      if (nx === s.hermit.x && ny === s.hermit.y) continue;
+      if (!canEnter(s,nx,ny,gear).ok) continue;
+      if (dx && dy && (!canEnter(s,x+dx,y,gear).ok || !canEnter(s,x,y+dy,gear).ok)) continue;
+      prev.set(k, [x,y]);
+      if (nx === tx && ny === ty){
+        const path = []; let cur = [nx,ny];
+        while (cur && !(cur[0] === sx && cur[1] === sy)){ path.unshift(cur); cur = prev.get(key(cur[0],cur[1])); }
+        return path;
+      }
+      queue.push([nx,ny]);
+    }
+  }
+  return null;
+}
+function reachableSet(s, gear){
+  const seen = new Set([key(s.player.x,s.player.y)]);
+  const queue = [[s.player.x,s.player.y]];
+  while (queue.length){
+    const [x,y] = queue.shift();
+    for (const [dx,dy] of DIRS8){
+      const nx = x+dx, ny = y+dy, k = key(nx,ny);
+      if (seen.has(k) || !inBounds(nx,ny)) continue;
+      if (nx === s.hermit.x && ny === s.hermit.y) continue;
+      if (!canEnter(s,nx,ny,gear).ok) continue;
+      if (dx && dy && (!canEnter(s,x+dx,y,gear).ok || !canEnter(s,x,y+dy,gear).ok)) continue;
+      seen.add(k); queue.push([nx,ny]);
+    }
+  }
+  return seen;
+}
+function addLog(s, msg, kind){
+  s.log.push({ turn:s.turn, msg, kind:kind || '' });
+  if (s.log.length > 80) s.log.splice(0, s.log.length - 80);
+}
+
+/* ---------------- damage, death, quest completion ---------------- */
+function damagePlayer(s, amount, source){
+  if (s.over) return;
+  let amt = amount;
+  if ((source === 'wraith' || source === 'curse') && hasItem(s,'ward')) amt -= 1;
+  if (source !== 'curse' && tileAt(s,s.player.x,s.player.y) === '^') amt -= 1; // high ground
+  amt = Math.max(source === 'curse' ? 0 : 1, amt);
+  if (amt <= 0){ addLog(s, 'Your ward amulet drinks the curse. No harm.', 'good'); return; }
+  s.player.hp -= amt;
+  if (s.player.hp <= 0){
+    s.player.hp = 0; s.over = true; s.won = false;
+    s.banner = { kind:'death', title:'☠ The mountain keeps you.',
+      text:'You died on turn ' + s.turn + ' in ' + REGIONS[regionIndexAt(s.player.x,s.player.y)].name +
+           ' (seed ' + s.seed + '). Death ends the run — press R to retry this seed, N for a new one.' };
+    addLog(s, 'You die. The pass is quiet again.', 'bad');
+  }
+}
+function damageMonster(s, m, amount, how){
+  m.hp -= amount;
+  if (m.hp > 0){ addLog(s, 'You hit the ' + MONSTER_DEFS[m.type].name + ' for ' + amount +
+                         ' (' + m.hp + '/' + m.maxHp + ' HP)' + (how ? ' — ' + how : '') + '.', ''); return; }
+  addLog(s, 'The ' + MONSTER_DEFS[m.type].name + ' falls!', 'good');
+  if (m.type === 'beast' && s.quest.type === 'beast' && !s.quest.done) completeObjective(s, 'beast');
+}
+function completeObjective(s, how){
+  if (s.quest.done) return;
+  s.quest.done = true;
+  const what = how === 'relic' ? 'You lift the relic. It is heavier than it looks — and it takes a slot.'
+             : how === 'curse' ? 'The shrine cracks. The curse breaks like ice on a lake.'
+             : 'The Beast is driven out. Its roar fades over the Far Gate.';
+  addLog(s, what, 'quest');
+  triggerBacktrack(s);
+  s.banner = { kind:'quest', title:'★ Quest done — now get home.',
+    text: what + ' Return to the trailhead < in Trailhead Pines. The pass has changed behind you.' };
+}
+/* The pass changes when you turn back: an avalanche seals the curse-gate
+   shortcut home, fog swallows the high regions, and monsters migrate
+   down into regions you already cleared. The long way home always exists. */
+function triggerBacktrack(s){
+  if (s.backtrack) return;
+  s.backtrack = true; s.fog = true; s.avalanche = true;
+  const gatePass = s.passes.find(p => p.gate === 'curse');
+  if (gatePass){
+    s.grid[gatePass.y][gatePass.x] = '#';
+    delete s.gates[key(gatePass.x,gatePass.y)];
+  }
+  // Rubble in Icefall Steps, kept only if the way home stays open.
+  const rubble = [];
+  for (let tries = 0; tries < 60 && rubble.length < 4; tries++){
+    const r = REGIONS[3];
+    const x = COL_X[r.col][0] + Math.floor(s.rng() * 23);
+    const y = ROW_Y[r.row][0] + Math.floor(s.rng() * 9);
+    if (tileAt(s,x,y) === '.' && cheb(x,y,s.player.x,s.player.y) > 3){
+      s.grid[y][x] = '#'; rubble.push([x,y]);
+    }
+  }
+  if (!findPath(s, s.player.x, s.player.y, s.exit.x, s.exit.y, []))
+    for (const [x,y] of rubble) s.grid[y][x] = '.';
+  // Migration: fresh danger in cleared regions, never on top of you.
+  const before = s.monsters.filter(m => m.hp > 0).length;
+  const spawn = (type, idx) => {
+    for (let tries = 0; tries < 200; tries++){
+      const r = REGIONS[idx];
+      const x = COL_X[r.col][0] + Math.floor(s.rng() * (COL_X[r.col][1]-COL_X[r.col][0]+1));
+      const y = ROW_Y[r.row][0] + Math.floor(s.rng() * (ROW_Y[r.row][1]-ROW_Y[r.row][0]+1));
+      const ch = tileAt(s,x,y);
+      if ((ch !== '.' && ch !== ',' && ch !== '^') || monsterAt(s,x,y)) continue;
+      if (cheb(x,y,s.player.x,s.player.y) <= 5) continue;
+      if (x === s.hermit.x && y === s.hermit.y) continue;
+      const d = MONSTER_DEFS[type];
+      s.monsters.push({ id:s.nextId++, type, x, y, hp:d.hp, maxHp:d.hp,
+                        windup:null, stun:0, migrated:true });
+      return true;
+    }
+    return false;
+  };
+  spawn('wolf',1); spawn('wolf',4); spawn('ram',5);
+  s.migrated = s.monsters.filter(m => m.hp > 0).length - before;
+  addLog(s, '⚠ An avalanche seals the curse-gate shortcut home. Fog swallows the Summit and the Cairns. ' +
+            'Monsters migrate down into Goat Hollow, the Lantern Dark and the Cursed Cairns.', 'warn');
+}
+
+/* ---------------- player actions ---------------- */
+function talkHermit(s){
+  if (!s.clueKnown){
+    s.clueKnown = true;
+    addLog(s, 'Hermit: "' + s.clueText + '"', 'quest');
+    s.banner = { kind:'info', title:'✦ A true clue', text:s.clueText };
+  } else {
+    addLog(s, 'Hermit: "' + QUESTS[s.quest.type].verb + ' in ' + REGIONS[s.quest.region].name +
+              ', then come back to <. The pass changes on the way down."', 'quest');
+  }
+}
+function playerAttack(s, m){
+  let dmg = 3, notes = [];
+  if (hasItem(s,'axe')){ dmg += 2; notes.push('ice axe'); }
+  if (hasItem(s,'axe') && (m.type === 'troll' || m.type === 'beast')){ dmg += 1; notes.push('axe bites deep'); }
+  if (tileAt(s,s.player.x,s.player.y) === '^'){ dmg += 1; notes.push('high ground'); }
+  if (m.type === 'wraith' && !hasItem(s,'lantern') && !hasItem(s,'ward')){
+    dmg = 1; notes = ['it is half elsewhere — a lantern or ward would make it solid'];
+  }
+  damageMonster(s, m, dmg, notes.join(', '));
+}
+function enterTileEffects(s){
+  const { x, y } = s.player, ch = tileAt(s,x,y);
+  const idx = regionIndexAt(x,y);
+  if (!s.visited.includes(idx)){
+    s.visited.push(idx);
+    addLog(s, '— ' + REGIONS[idx].name + ' (region ' + (idx+1) + ' of 9) —', 'quest');
+  }
+  if (ch === '+' && !s.gates[key(x,y)]){
+    if (hasItem(s,'ward')){ if (!s.flags.wardFloor){ s.flags.wardFloor = 1; addLog(s,'Curse runes hiss under your ward amulet, and fail.','good'); } }
+    else { addLog(s, 'Curse runes burn through your boots!', 'bad'); damagePlayer(s, 2, 'curse'); }
+  }
+  if (ch === '^' && !s.flags.high){ s.flags.high = 1;
+    addLog(s, 'High ground ^: +1 damage dealt, −1 taken. Fight from here.', 'good'); }
+  if (ch === 'f') addLog(s, 'A campfire f. Wait here (.) to rest and heal — but monsters still move.', '');
+  for (const it of itemsAt(s,x,y))
+    addLog(s, 'Here: ' + ITEM_DEFS[it.type].glyph + ' ' + ITEM_DEFS[it.type].name +
+              ' — ' + ITEM_DEFS[it.type].desc + ' Press G to take it.', '');
+  // Objective tiles
+  if (s.quest.type === 'relic' && !s.quest.carried && x === s.quest.x && y === s.quest.y &&
+      !itemsAt(s,x,y).some(i => i.type === 'relic')){
+    if (s.player.inv.length < MAX_INV){
+      s.player.inv.push('relic'); s.quest.carried = true;
+      completeObjective(s, 'relic');
+    } else addLog(s, 'The relic * is here, but your pack is full (3/3). Drop something (X, then a slot), then step back on.', 'warn');
+  }
+  if (s.quest.type === 'curse' && !s.quest.done && x === s.quest.x && y === s.quest.y){
+    if (!hasItem(s,'ward')){ addLog(s, 'The curse lashes out as you break it — a ward amulet would have spared you!', 'bad');
+                             damagePlayer(s, 4, 'curse'); }
+    if (!s.over) completeObjective(s, 'curse');
+  }
+  if (ch === '<'){
+    const relicOk = s.quest.type !== 'relic' || s.player.inv.includes('relic');
+    if (s.quest.done && relicOk && !s.over){
+      s.over = true; s.won = true;
+      s.banner = { kind:'win', title:'🏔 You came back down alive.',
+        text:'Quest complete on turn ' + s.turn + ' with ' + s.player.hp + '/' + s.player.maxHp +
+             ' HP (seed ' + s.seed + '). Press N for a new seed, R to run this pass again.' };
+      addLog(s, 'You reach the trailhead. The mountain lets you go — this time.', 'good');
+    } else if (!s.quest.done) addLog(s, 'The trailhead <. Not yet — the quest is unfinished. (The hermit H knows the way.)', 'warn');
+    else addLog(s, 'You cannot leave without the relic in your pack.', 'warn');
+  }
+}
+function movePlayer(s, dx, dy){
+  const nx = s.player.x + dx, ny = s.player.y + dy;
+  if (!inBounds(nx,ny)) return false;
+  if (nx === s.hermit.x && ny === s.hermit.y){ talkHermit(s); return false; } // talking is free
+  const m = monsterAt(s,nx,ny);
+  if (m){ playerAttack(s, m); endTurn(s); return true; }
+  const chk = canEnter(s,nx,ny);
+  if (!chk.ok){
+    const msg = chk.reason === 'chasm' ? 'A chasm ~. Without a rope R, that is death. Find another way — or the rope.'
+      : chk.reason === 'steep' ? 'Steep ice %. You need an ice axe / to climb it.'
+      : chk.reason === 'curse-gate' ? 'A curse gate +. It will not open without a ward amulet a.'
+      : 'Solid rock. The pass goes another way.';
+    addLog(s, msg, 'warn'); return false;
+  }
+  s.player.x = nx; s.player.y = ny;
+  const ch = tileAt(s,nx,ny);
+  if (ch === '~' && !s.flags.ropeUsed){ s.flags.ropeUsed = 1; addLog(s,'Your rope sings over the chasm. Across.','good'); }
+  if (ch === '%' && !s.flags.axeUsed){ s.flags.axeUsed = 1; addLog(s,'Ice axe / bites, boots follow. Up the steep ice.','good'); }
+  // Slippery ice: without an axe you slide one extra tile. Position is a choice.
+  if (ch === ':' && !hasItem(s,'axe')){
+    const sx = nx + dx, sy = ny + dy;
+    if (inBounds(sx,sy) && canEnter(s,sx,sy).ok && !monsterAt(s,sx,sy) &&
+        !(sx === s.hermit.x && sy === s.hermit.y)){
+      s.player.x = sx; s.player.y = sy;
+      addLog(s, 'Ice : — you slide! An ice axe / would give you grip.', 'warn');
+    }
+  }
+  enterTileEffects(s);
+  if (!s.over) endTurn(s);
+  return true;
+}
+function waitTurn(s){
+  const k = key(s.player.x,s.player.y);
+  if (tileAt(s,s.player.x,s.player.y) === 'f' && s.fires[k] > 0 && s.player.hp < s.player.maxHp){
+    s.fires[k]--; s.player.hp = Math.min(s.player.maxHp, s.player.hp + 3);
+    addLog(s, 'You rest by the fire (+3 HP, ' + s.player.hp + '/' + s.player.maxHp + ').', 'good');
+  } else addLog(s, 'You wait, and listen to the mountain.', '');
+  endTurn(s); return true;
+}
+function pickup(s){
+  const here = itemsAt(s, s.player.x, s.player.y);
+  const relicHere = s.quest.type === 'relic' && !s.quest.carried &&
+                    s.player.x === s.quest.x && s.player.y === s.quest.y &&
+                    !here.some(i => i.type === 'relic');
+  if (!here.length && !relicHere){ addLog(s, 'Nothing here to take.', ''); return false; }
+  if (s.player.inv.length >= MAX_INV){
+    s.pending = 'swap';
+    s.pendingItemId = here.length ? here[0].id : 'relic';
+    const name = here.length ? ITEM_DEFS[here[0].type].name : 'the relic';
+    addLog(s, 'Pack full (3/3). Press 1–3 to swap that slot for the ' + name + ', or Esc to leave it. ' +
+              'What you drop stays here — you can come back for it.', 'warn');
+    return false;
+  }
+  if (relicHere && !here.length){
+    s.player.inv.push('relic'); s.quest.carried = true; completeObjective(s,'relic');
+  } else {
+    const it = here[0];
+    s.items = s.items.filter(i => i.id !== it.id);
+    s.player.inv.push(it.type);
+    if (it.type === 'relic'){ s.quest.carried = true; if (!s.quest.done) completeObjective(s,'relic'); }
+    addLog(s, 'Taken: ' + ITEM_DEFS[it.type].name + ' (' + s.player.inv.length + '/3). ' + ITEM_DEFS[it.type].desc, 'good');
+  }
+  endTurn(s); return true;
+}
+function swapSlot(s, slot){
+  const it = s.pendingItemId === 'relic' ? null : s.items.find(i => i.id === s.pendingItemId);
+  const newType = it ? it.type : 'relic';
+  const old = s.player.inv[slot];
+  s.player.inv[slot] = newType;
+  if (it) s.items = s.items.filter(i => i.id !== it.id);
+  s.items.push({ id:s.nextId++, type:old, x:s.player.x, y:s.player.y });
+  if (old === 'relic') s.quest.carried = false;
+  if (newType === 'relic'){ s.quest.carried = true; if (!s.quest.done) completeObjective(s,'relic'); }
+  s.pending = null; s.pendingItemId = null;
+  addLog(s, 'Swapped: dropped the ' + ITEM_DEFS[old].name + ', took the ' + ITEM_DEFS[newType].name + '.', 'good');
+  endTurn(s); return true;
+}
+function dropSlot(s, slot){
+  const type = s.player.inv[slot];
+  if (!type){ addLog(s, 'That slot is empty.', ''); return false; }
+  s.player.inv.splice(slot,1);
+  s.items.push({ id:s.nextId++, type, x:s.player.x, y:s.player.y });
+  if (type === 'relic'){ s.quest.carried = false; addLog(s,'You set the relic down. Do not leave without it.','warn'); }
+  else addLog(s, 'Dropped the ' + ITEM_DEFS[type].name + '. It stays here if you come back.', '');
+  s.pending = null;
+  endTurn(s); return true;
+}
+function useSlot(s, slot){
+  const type = s.player.inv[slot];
+  if (!type){ addLog(s, 'That slot is empty.', ''); return false; }
+  if (type === 'potion'){
+    if (s.player.hp >= s.player.maxHp){ addLog(s,'You are unhurt. Save the potion.',''); return false; }
+    s.player.inv.splice(slot,1);
+    s.player.hp = Math.min(s.player.maxHp, s.player.hp + 10);
+    addLog(s, 'You drink the potion (+10 HP, ' + s.player.hp + '/' + s.player.maxHp + '). It took your whole turn.', 'good');
+    endTurn(s); return true;
+  }
+  addLog(s, ITEM_DEFS[type].glyph + ' ' + ITEM_DEFS[type].name + ' — ' + ITEM_DEFS[type].desc, '');
+  return false;
+}
+
+/* ---------------- monsters: every type asks a different question ---------------- */
+function monsterDistField(s){
+  const dist = new Map([[key(s.player.x,s.player.y), 0]]);
+  const queue = [[s.player.x,s.player.y]];
+  while (queue.length){
+    const [x,y] = queue.shift(), d = dist.get(key(x,y));
+    for (const [dx,dy] of DIRS8){
+      const nx = x+dx, ny = y+dy, k = key(nx,ny);
+      if (dist.has(k) || !inBounds(nx,ny)) continue;
+      if (nx === s.hermit.x && ny === s.hermit.y) continue;
+      if (!canEnter(s,nx,ny,[],'wolf').ok) continue;
+      if (dx && dy && (!canEnter(s,x+dx,y,[],'wolf').ok || !canEnter(s,x,y+dy,[],'wolf').ok)) continue;
+      dist.set(k, d+1); queue.push([nx,ny]);
+    }
+  }
+  return dist;
+}
+function monsterStep(s, m, dist){
+  let best = null, bestScore = Infinity;
+  for (const [dx,dy] of DIRS8){
+    const nx = m.x+dx, ny = m.y+dy;
+    if (!inBounds(nx,ny) || monsterAt(s,nx,ny)) continue;
+    if (nx === s.hermit.x && ny === s.hermit.y) continue;
+    if (!canEnter(s,nx,ny,[],m.type).ok) continue;
+    if (dx && dy && (!canEnter(s,m.x+dx,m.y,[],m.type).ok || !canEnter(s,m.x,m.y+dy,[],m.type).ok)) continue;
+    const score = m.type === 'wraith' ? cheb(nx,ny,s.player.x,s.player.y)
+                                      : (dist.has(key(nx,ny)) ? dist.get(key(nx,ny)) : 999);
+    if (score < bestScore){ bestScore = score; best = [nx,ny]; }
+  }
+  if (best){ m.x = best[0]; m.y = best[1]; }
+}
+function chargeStep(s, m){
+  const [dx,dy] = m.windup; m.windup = null;
+  const dmg = MONSTER_DEFS[m.type].charge || MONSTER_DEFS[m.type].dmg;
+  for (let step = 0; step < 3; step++){
+    const nx = m.x+dx, ny = m.y+dy;
+    if (nx === s.player.x && ny === s.player.y){
+      addLog(s, 'The ' + MONSTER_DEFS[m.type].name + ' charges into you!', 'bad');
+      damagePlayer(s, dmg, m.type); return;
+    }
+    if (!inBounds(nx,ny) || !canEnter(s,nx,ny,[],m.type).ok || monsterAt(s,nx,ny) ||
+        (nx === s.hermit.x && ny === s.hermit.y)){
+      if (inBounds(nx,ny) && (tileAt(s,nx,ny) === '#' || tileAt(s,nx,ny) === 't')){
+        addLog(s, 'The ' + MONSTER_DEFS[m.type].name + ' crashes into rock and staggers (stunned, −3 HP)!', 'good');
+        m.stun = 1; damageMonster(s, m, 3, 'its own charge');
+      } else addLog(s, 'The ' + MONSTER_DEFS[m.type].name + ' charges past, finding only snow.', '');
+      return;
+    }
+    m.x = nx; m.y = ny;
+  }
+  addLog(s, 'The ' + MONSTER_DEFS[m.type].name + ' thunders past where you stood.', '');
+}
+function endTurn(s){
+  if (s.over) return;
+  s.turn++;
+  const dist = monsterDistField(s);
+  const order = s.monsters.filter(m => m.hp > 0)
+    .sort((a,b) => cheb(a.x,a.y,s.player.x,s.player.y) - cheb(b.x,b.y,s.player.x,s.player.y));
+  for (const m of order){
+    if (s.over || m.hp <= 0) break;
+    if (m.stun > 0){ m.stun--; continue; }
+    if (m.windup){ chargeStep(s, m); continue; }
+    const dField = dist.has(key(m.x,m.y)) ? dist.get(key(m.x,m.y)) : 999;
+    const aggroRange = s.backtrack ? 8 : 6;
+    const aggro = dField <= aggroRange || (m.hp < m.maxHp && dField <= 14) ||
+                  (m.type === 'wraith' && cheb(m.x,m.y,s.player.x,s.player.y) <= 3);
+    if (!aggro) continue;
+    const adjacent = cheb(m.x,m.y,s.player.x,s.player.y) <= 1;
+    // Ram / Beast: telegraphed charge. Sidestep, bait it into rock, or eat it.
+    if ((m.type === 'ram' || m.type === 'beast') && !adjacent){
+      const dx = Math.sign(s.player.x - m.x), dy = Math.sign(s.player.y - m.y);
+      const aligned = (dx === 0) !== (dy === 0);
+      const gap = Math.abs(s.player.x-m.x) + Math.abs(s.player.y-m.y);
+      if (aligned && gap >= 2 && gap <= 4){
+        let clear = true;
+        for (let i = 1; i < gap; i++)
+          if (!canEnter(s, m.x+dx*i, m.y+dy*i, [], m.type).ok || monsterAt(s, m.x+dx*i, m.y+dy*i)) clear = false;
+        if (clear){
+          m.windup = [dx,dy];
+          addLog(s, '⚠ The ' + MONSTER_DEFS[m.type].name + ' paws the snow, lining up a charge ' +
+                    (dy < 0 ? 'north' : dy > 0 ? 'south' : dx < 0 ? 'west' : 'east') +
+                    '! Sidestep, or bait it into rock.', 'warn');
+          continue;
+        }
+      }
+    }
+    // Troll: devastating, but acts only every other turn. Hit and step away.
+    if (m.type === 'troll' && (s.turn + m.id) % 2 !== 0) continue;
+    // Wraith: lantern light drives it off; without one it is barely solid.
+    if (m.type === 'wraith' && hasItem(s,'lantern') && cheb(m.x,m.y,s.player.x,s.player.y) <= 3){
+      let best = null, bestD = -1;
+      for (const [dx,dy] of DIRS8){
+        const nx = m.x+dx, ny = m.y+dy;
+        if (!inBounds(nx,ny) || monsterAt(s,nx,ny)) continue;
+        if (nx === s.hermit.x && ny === s.hermit.y) continue;
+        if (!canEnter(s,nx,ny,[],'wraith').ok) continue;
+        const dd = cheb(nx,ny,s.player.x,s.player.y);
+        if (dd > bestD){ bestD = dd; best = [nx,ny]; }
+      }
+      if (best){ m.x = best[0]; m.y = best[1]; }
+      if (!s.flags.wraithFlee){ s.flags.wraithFlee = 1;
+        addLog(s, 'The wraith recoils from your lantern light.', 'good'); }
+      continue;
+    }
+    if (adjacent){
+      let dmg = MONSTER_DEFS[m.type].dmg, note = '';
+      if (m.type === 'wolf'){
+        const pack = s.monsters.filter(o => o.hp > 0 && o.type === 'wolf' &&
+                       cheb(o.x,o.y,s.player.x,s.player.y) <= 1).length;
+        if (pack > 1){ dmg += 1; note = ' (the pack harries you)'; }
+      }
+      addLog(s, 'The ' + MONSTER_DEFS[m.type].name + ' hits you' + note + '.', 'bad');
+      damagePlayer(s, dmg, m.type);
+    } else {
+      monsterStep(s, m, dist);
+    }
+  }
+}
+
+/* ---------------- input (shared by browser UI and headless tests) ---------------- */
+const MOVE_KEYS = {
+  w:[0,-1], arrowup:[0,-1], s:[0,1], arrowdown:[0,1],
+  a:[-1,0], arrowleft:[-1,0], d:[1,0], arrowright:[1,0],
+  q:[-1,-1], e:[1,-1], z:[-1,1], c:[1,1],
+};
+/* Shift+direction: run. Each step is still a full turn (monsters move),
+   but running stops the moment anything deserves a decision: a visible
+   monster, an item, a new region, damage, or a blocked step. */
+function runDirection(s, dx, dy){
+  let steps = 0;
+  while (steps < 40 && !s.over && !s.pending){
+    const danger = s.monsters.some(m => m.hp > 0 && monsterVisible(s,m) &&
+                                   cheb(m.x,m.y,s.player.x,s.player.y) <= 4);
+    if (steps > 0 && danger){ addLog(s, 'You stop running — something is near.', 'warn'); break; }
+    const px = s.player.x, py = s.player.y, hp = s.player.hp;
+    const region = regionIndexAt(px,py);
+    if (!movePlayer(s, dx, dy)) break;
+    steps++;
+    if (s.player.x === px && s.player.y === py) break;
+    if (s.player.hp < hp) break;
+    if (regionIndexAt(s.player.x,s.player.y) !== region) break;
+    if (itemsAt(s,s.player.x,s.player.y).length) break;
+    if (Math.abs(s.player.x-px) > 1 || Math.abs(s.player.y-py) > 1) break; // slid on ice
+  }
+  return steps > 0;
+}
+function handleKey(s, rawKey, newSeed){
+  const raw = String(rawKey);
+  if (/^shift\+/i.test(raw) || /^[WASDQEZC]$/.test(raw)){
+    if (s.over || s.pending) return false;
+    const base = raw.replace(/^shift\+/i,'').toLowerCase();
+    if (MOVE_KEYS[base]) return runDirection(s, MOVE_KEYS[base][0], MOVE_KEYS[base][1]);
+    return false;
+  }
+  const k = raw.toLowerCase();
+  if (k === 'r'){ const seed = s.seed; Object.assign(s, createGame(seed));
+                  addLog(s, 'Restarted seed ' + seed + '.', ''); return true; }
+  if (k === 'n'){ const seed = newSeed || ('PASS-' + Math.floor(Math.random()*90000+10000));
+                  Object.assign(s, createGame(seed)); return true; }
+  if (s.over) return false;
+  if (s.pending === 'swap'){
+    if (k === 'escape'){ s.pending = null; addLog(s,'You leave it where it lies.',''); return false; }
+    if (['1','2','3'].includes(k)) return swapSlot(s, Number(k)-1);
+    addLog(s, 'Press 1–3 to choose the slot to swap, or Esc to cancel.', 'warn'); return false;
+  }
+  if (s.pending === 'drop'){
+    if (k === 'escape'){ s.pending = null; addLog(s,'You keep everything.',''); return false; }
+    if (['1','2','3'].includes(k)) return dropSlot(s, Number(k)-1);
+    addLog(s, 'Press 1–3 to choose what to drop, or Esc to cancel.', 'warn'); return false;
+  }
+  if (MOVE_KEYS[k]) return movePlayer(s, MOVE_KEYS[k][0], MOVE_KEYS[k][1]);
+  if (k === '.' || k === ' ' || k === 'spacebar') return waitTurn(s);
+  if (k === 'g') return pickup(s);
+  if (k === 'x'){
+    if (!s.player.inv.length){ addLog(s,'Your pack is empty.',''); return false; }
+    s.pending = 'drop'; addLog(s,'Drop what? Press 1–3, or Esc to cancel.','warn'); return false;
+  }
+  if (['1','2','3'].includes(k)) return useSlot(s, Number(k)-1);
+  return false;
+}
+
+/* ---------------- readability helpers for the UI ---------------- */
+function sightRadius(s, x, y){
+  const idx = regionIndexAt(x,y);
+  if (idx === 4) return hasItem(s,'lantern') ? 7 : 2;              // Lantern Dark
+  if (s.fog && (idx === 5 || idx === 6)) return hasItem(s,'lantern') ? 6 : 3; // return fog
+  return 99;
+}
+const monsterVisible = (s,m) =>
+  cheb(m.x,m.y,s.player.x,s.player.y) <= sightRadius(s,m.x,m.y);
+function monsterIntent(s, m){
+  if (m.windup) return 'CHARGING next turn — sidestep!';
+  if (m.stun > 0) return 'stunned';
+  if (m.type === 'troll') return (s.turn + m.id) % 2 === 0 ? 'acts this turn' : 'lumbering — acts next turn';
+  if (m.type === 'wraith' && hasItem(s,'lantern')) return 'fleeing your lantern';
+  if (cheb(m.x,m.y,s.player.x,s.player.y) <= 1) return 'will hit you if you stay';
+  return 'closing in';
+}
+function tacticalHint(s){
+  if (s.won) return 'You made it home. Press <b>N</b> for a new seed — a new quest, a new pass.';
+  if (s.over) return 'Death ends the run. Press <b>R</b> to retry seed ' + s.seed + ', or <b>N</b> for a new pass.';
+  if (s.pending === 'swap') return '<b>Pack full.</b> Press <b>1–3</b> to swap that slot for what is on the ground, or <b>Esc</b>. Dropped gear stays put — plan the trip back for it.';
+  if (s.pending === 'drop') return 'Press <b>1–3</b> to drop that item here, or <b>Esc</b> to keep everything.';
+  const near = s.monsters.filter(m => m.hp > 0 && monsterVisible(s,m))
+    .sort((a,b) => cheb(a.x,a.y,s.player.x,s.player.y) - cheb(b.x,b.y,s.player.x,s.player.y))[0];
+  if (near && near.windup)
+    return '<b>The ' + MONSTER_DEFS[near.type].name + ' is lining up a charge.</b> Sidestep off its line, ' +
+           'wait to bait it into rock (it stuns itself), or step in and hit it first.';
+  if (near && cheb(near.x,near.y,s.player.x,s.player.y) <= 4){
+    if (near.type === 'wraith' && !hasItem(s,'lantern') && !hasItem(s,'ward'))
+      return '<b>A wraith.</b> Your blows barely land (1 dmg) without a lantern L or ward amulet a. ' +
+             'Retreat to a chokepoint, or go find light first.';
+    if (near.type === 'troll')
+      return '<b>A troll</b> hits for 5 but acts only every other turn. Hit it, step away on its turn, ' +
+             'repeat — or fight from high ground ^ with an ice axe /.';
+    if (near.type === 'wolf')
+      return '<b>Wolves</b> hit harder in a pack. Back into a one-tile pass or onto high ground ^ ' +
+             'so only one can reach you.';
+    if (near.type === 'ram')
+      return '<b>A ram</b> charges in straight lines. Never end your turn lined up with it 2–4 tiles away ' +
+             'unless you want it to crash into the rock behind you.';
+    if (near.type === 'beast')
+      return '<b>The Beast.</b> An ice axe / and high ground ^ are your friends; its charge is telegraphed — sidestep it.';
+  }
+  const here = itemsAt(s,s.player.x,s.player.y)[0];
+  if (here) return 'Standing on <b>' + ITEM_DEFS[here.type].glyph + ' ' + ITEM_DEFS[here.type].name + '</b>. ' +
+                   ITEM_DEFS[here.type].desc + ' Press <b>G</b> to take it (' + s.player.inv.length + '/3 slots used).';
+  if (!s.clueKnown && cheb(s.hermit.x,s.hermit.y,s.player.x,s.player.y) <= 6)
+    return 'The hermit <b>H</b> is close. Bump into him — his clue is always true.';
+  if (s.quest.done) return '<b>Get home</b> to &lt; in Trailhead Pines. The avalanche sealed the curse-gate shortcut, ' +
+                            'fog hides the high regions, and monsters have migrated down. A lantern, a potion, or a rope earns its slot now.';
+  if (s.player.hp <= 6 && hasItem(s,'potion'))
+    return 'You are badly hurt and carrying a potion. Drinking takes a full turn — step out of reach first, then press its slot key.';
+  return 'Three slots, four kinds of danger: rope R for chasms ~, ice axe / for steep ice %, ' +
+         'lantern L for the Dark and wraiths, ward amulet a for curse gates +. The long way round always exists — gear just makes it survivable.';
+}
+function snapshot(s){
+  return JSON.stringify({
+    seed:s.seed, turn:s.turn, grid:s.grid.map(r => r.join('')),
+    player:s.player, hermit:s.hermit, exit:s.exit,
+    monsters:s.monsters, items:s.items, quest:s.quest,
+    passes:s.passes, clueText:s.clueText,
+  });
+}
+if (typeof module !== 'undefined' && module.exports){
+  module.exports = { W, H, REGIONS, ITEM_DEFS, MONSTER_DEFS, QUESTS, MAX_INV,
+    createGame, handleKey, findPath, reachableSet, canEnter, regionIndexAt,
+    monsterAt, itemsAt, hasItem, tileAt, snapshot, tacticalHint, monsterIntent,
+    triggerBacktrack, completeObjective, sightRadius, monsterVisible, runDirection };
+}
+
+</script>
+<script>
+(function(){
+  if (typeof document === 'undefined') return;
+  var params = new URLSearchParams(location.search);
+  var state = createGame(params.get('seed') || 'CALLING');
+  /* Deterministic screenshot states (?shot=start|play|end), so the entry's
+     screenshots are real renders of this page at readable moments. Normal
+     play (no shot parameter) is untouched. */
+  (function applyShot(){
+    var shot = params.get('shot');
+    if (shot !== 'play' && shot !== 'end') return;
+    state.clueKnown = true;
+    state.player.inv = ['axe', 'lantern', 'potion'];
+    state.player.hp = Math.max(8, state.player.maxHp - 6);
+    state.turn = shot === 'play' ? 64 : 148;
+    state.visited = [0, 1, 2, 3, 4, 5];
+    // Stand beside a live monster on a tile the player could enter, so the
+    // encounter (and its tactical read) is on screen.
+    var dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+    var foes = state.monsters.slice().sort(function(a, b){
+      return regionIndexAt(b.x, b.y) - regionIndexAt(a.x, a.y);
+    });
+    outer:
+    for (var i = 0; i < foes.length; i++){
+      var m = foes[i];
+      if (m.hp <= 0 || m.type === 'beast') continue;
+      for (var j = 0; j < dirs.length; j++){
+        var x = m.x + dirs[j][0], y = m.y + dirs[j][1];
+        if (canEnter(state, x, y).ok && !monsterAt(state, x, y) &&
+            !(state.hermit.x === x && state.hermit.y === y)){
+          state.player.x = x; state.player.y = y;
+          break outer;
+        }
+      }
+    }
+    if (shot === 'play'){
+      addLog(state, 'Hermit: "' + state.clueText + '"', 'quest');
+      addLog(state, 'Gear decides this fight: axe for damage, lantern for the Dark, potion in reserve.', '');
+    } else {
+      // Quest done: the pass changes behind you (avalanche, fog, migration).
+      completeObjective(state, state.quest.type);
+      addLog(state, 'Now get home to < — the way back is not the way up.', 'warn');
+    }
+  })();
+  var $ = function(id){ return document.getElementById(id); };
+  var TILE_CLASS = { '.':'t-floor', ',':'t-grass', '#':'t-wall', 't':'t-pine', ':':'t-ice',
+    '~':'t-chasm', '%':'t-steep', '+':'t-curse', '^':'t-high', '-':'t-bridge', 'f':'t-fire', '<':'t-exit' };
+
+  function glyphAt(x, y){
+    if (state.player.x === x && state.player.y === y)
+      return { ch:'@', cls:'e-player' };
+    var m = monsterAt(state, x, y);
+    if (m && monsterVisible(state, m))
+      return { ch:MONSTER_DEFS[m.type].glyph, cls:m.type === 'beast' ? 'e-beast' : 'e-monster' };
+    if (state.hermit.x === x && state.hermit.y === y) return { ch:'H', cls:'e-hermit' };
+    var q = state.quest;
+    if (!q.done && q.type !== 'beast' && q.x === x && q.y === y && !(q.type === 'relic' && q.carried))
+      return { ch:QUESTS[q.type].glyph, cls:'e-objective' };
+    var it = itemsAt(state, x, y)[0];
+    if (it) return { ch:ITEM_DEFS[it.type].glyph, cls:'e-item' };
+    var ch = tileAt(state, x, y);
+    return { ch:ch, cls:TILE_CLASS[ch] || 't-floor' };
+  }
+  function render(){
+    $('seedLabel').textContent = state.seed;
+    // Map: one <pre>, colour-accented spans. Terrain is always faintly
+    // visible (the pass reads at a glance); darkness/fog hide monsters.
+    var frag = document.createDocumentFragment();
+    for (var y = 0; y < H; y++){
+      for (var x = 0; x < W; x++){
+        var g = glyphAt(x, y);
+        var span = document.createElement('span');
+        var dim = cheb(x,y,state.player.x,state.player.y) > sightRadius(state,x,y);
+        span.className = g.cls + (dim ? ' dim' : '');
+        span.textContent = g.ch;
+        frag.appendChild(span);
+      }
+      frag.appendChild(document.createTextNode('\n'));
+    }
+    var map = $('map'); map.textContent = ''; map.appendChild(frag);
+
+    var banner = $('banner');
+    if (state.banner){
+      banner.className = 'show ' + state.banner.kind;
+      banner.textContent = state.banner.title + ' ' + state.banner.text;
+    } else { banner.className = ''; banner.textContent = ''; }
+
+    var q = state.quest, idx = regionIndexAt(state.player.x, state.player.y);
+    $('questBox').innerHTML =
+      '<b>' + QUESTS[q.type].verb + '</b> — ' + QUESTS[q.type].text + '<br>' +
+      'Status: <b>' + (state.won ? 'complete — you are home' :
+                       q.done ? 'done — return to &lt; at the trailhead' :
+                       'unfinished') + '</b><br>' +
+      (state.clueKnown
+        ? 'Clue: ' + state.clueText
+        : 'Clue: speak to the hermit <b>H</b> near the trailhead. His clue is always true.');
+
+    var hp = state.player.hp, max = state.player.maxHp;
+    var filled = Math.round(14 * hp / max);
+    var bar = '[' + '#'.repeat(filled) + '-'.repeat(14 - filled) + ']';
+    var near = state.monsters.filter(function(m){ return m.hp > 0 && monsterVisible(state,m) &&
+        cheb(m.x,m.y,state.player.x,state.player.y) <= 6; })
+      .sort(function(a,b){ return cheb(a.x,a.y,state.player.x,state.player.y) -
+                                  cheb(b.x,b.y,state.player.x,state.player.y); })
+      .slice(0,3)
+      .map(function(m){ return MONSTER_DEFS[m.type].glyph + ' ' + MONSTER_DEFS[m.type].name +
+        ' ' + m.hp + '/' + m.maxHp + ' HP — ' + monsterIntent(state,m); })
+      .join('<br>');
+    $('statusBox').innerHTML =
+      'HP <span class="hpbar' + (hp <= 6 ? ' low' : '') + '">' + bar + '</span> <b>' + hp + '/' + max + '</b>' +
+      ' &nbsp; Turn <b>' + state.turn + '</b><br>' +
+      'Region <b>' + (idx+1) + '. ' + REGIONS[idx].name + '</b>' +
+      (state.backtrack ? ' &nbsp; <b style="color:var(--amber)">⚠ the pass has changed</b>' : '') +
+      (near ? '<br>' + near : '');
+    var slots = $('slots'); slots.textContent = '';
+    for (var i = 0; i < MAX_INV; i++){
+      var li = document.createElement('li');
+      var type = state.player.inv[i];
+      if (type){
+        li.className = 'full';
+        li.innerHTML = '[' + (i+1) + '] <span class="glyph">' + ITEM_DEFS[type].glyph + '</span> ' +
+          ITEM_DEFS[type].name + (type === 'potion' ? ' — press ' + (i+1) + ' to drink' : '');
+      } else li.textContent = '[' + (i+1) + '] — empty slot —';
+      slots.appendChild(li);
+    }
+    $('tactical').innerHTML = '<b>Tactical read:</b> ' + tacticalHint(state);
+
+    var regions = $('regions'); regions.textContent = '';
+    REGION_GRID.forEach(function(row){
+      row.forEach(function(ri){
+        var d = document.createElement('div');
+        if (ri === idx) d.className = 'here';
+        else if (state.visited.includes(ri)) d.className = 'seen';
+        d.innerHTML = '<span class="num">' + (ri+1) + '</span> ' + REGIONS[ri].short +
+          (state.clueKnown && state.quest.region === ri ? ' ★' : '') +
+          (ri === 0 ? ' &lt; home' : '');
+        regions.appendChild(d);
+      });
+    });
+
+    var log = $('log'); log.textContent = '';
+    state.log.slice(-10).forEach(function(e){
+      var li = document.createElement('li');
+      li.className = e.kind;
+      li.textContent = '[t' + e.turn + '] ' + e.msg;
+      log.appendChild(li);
+    });
+  }
+  $('legend').innerHTML =
+    '<b>Move</b> <kbd>WASD</kbd>/<kbd>←↑↓→</kbd>, diagonals <kbd>QEZC</kbd> · <b>Wait</b> <kbd>.</kbd>/<kbd>Space</kbd> ' +
+    '(rest on a campfire f to heal) · <b>Fight/talk</b> bump · <b>Take</b> <kbd>G</kbd> · <b>Drop</b> <kbd>X</kbd> then <kbd>1–3</kbd> · ' +
+    '<b>Drink/describe</b> <kbd>1–3</kbd> · <b>Restart seed</b> <kbd>R</kbd> · <b>New seed</b> <kbd>N</kbd><br>' +
+    '<span class="g e-player">@</span> you &nbsp;<span class="g e-hermit">H</span> hermit (true clue) &nbsp;' +
+    '<span class="g t-exit">&lt;</span> trailhead home &nbsp;<span class="g t-fire">f</span> campfire<br>' +
+    '<span class="g e-monster">w</span> wolf (pack) &nbsp;<span class="g e-monster">r</span> ram (telegraphed charge) &nbsp;' +
+    '<span class="g e-monster">W</span> wraith (lantern/ward) &nbsp;<span class="g e-monster">T</span> troll (acts every other turn) &nbsp;' +
+    '<span class="g e-beast">B</span> the Beast<br>' +
+    '<span class="g e-item">R</span> rope &nbsp;<span class="g e-item">/</span> ice axe &nbsp;<span class="g e-item">L</span> lantern &nbsp;' +
+    '<span class="g e-item">a</span> ward amulet &nbsp;<span class="g e-item">!</span> potion &nbsp;<span class="g e-objective">*</span> relic &nbsp;' +
+    '<span class="g e-objective">&amp;</span> cursed shrine<br>' +
+    '<span class="g t-wall">#</span> rock &nbsp;<span class="g t-pine">t</span> pine &nbsp;<span class="g t-chasm">~</span> chasm (rope) &nbsp;' +
+    '<span class="g t-bridge">-</span> bridge &nbsp;<span class="g t-ice">:</span> ice (you slide without an axe) &nbsp;' +
+    '<span class="g t-steep">%</span> steep ice (axe) &nbsp;<span class="g t-curse">+</span> curse (ward) &nbsp;' +
+    '<span class="g t-high">^</span> high ground (+1 dealt, −1 taken)';
+
+  function act(k, newSeed){
+    if (k !== 'n' && k !== 'r') state.banner = state.over ? state.banner : null;
+    handleKey(state, k, newSeed);
+    render();
+  }
+  document.addEventListener('keydown', function(ev){
+    var tag = (ev.target && ev.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA'){
+      if (ev.key === 'Enter'){ $('seedGo').click(); ev.target.blur(); }
+      return;
+    }
+    var k = ev.key === ' ' ? '.' : (ev.shiftKey && ev.key.indexOf('Arrow') === 0 ? 'Shift+' + ev.key : ev.key);
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(ev.key)) ev.preventDefault();
+    act(k);
+  });
+  document.querySelectorAll('[data-key]').forEach(function(btn){
+    btn.addEventListener('click', function(){ act(btn.getAttribute('data-key')); btn.blur(); });
+  });
+  $('seedGo').addEventListener('click', function(){
+    var v = $('seedInput').value.trim();
+    if (v){ state = createGame(v); render(); }
+  });
+  $('seedNew').addEventListener('click', function(){ act('n'); });
+  $('seedRestart').addEventListener('click', function(){ act('r'); });
+  render();
+})();
+</script>
+</body>
+</html>
